@@ -39,3 +39,10 @@ and full-stack development skills.
 
 This is a local demonstration project using
 fictional support tickets.
+## Project Screenshots
+
+### Dashboard
+![Dashboard](dashboard.png)
+
+### Ticket Management
+![Ticket Management](ticket-management.png)
