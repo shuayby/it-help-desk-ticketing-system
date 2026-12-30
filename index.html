@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>IT Help Desk Ticketing System</title>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #f1f5f9;
+    margin: 0;
+    color: #1e293b;
+}
+
+header {
+    background: #0f172a;
+    color: white;
+    padding: 25px;
+}
+
+main {
+    padding: 25px;
+}
+
+.stats {
+    display: flex;
+    gap: 15px;
+}
+
+.card {
+    background: white;
+    padding: 20px;
+    border-radius: 10px;
+    flex: 1;
+}
+
+section {
+    background: white;
+    padding: 20px;
+    margin-top: 25px;
+    border-radius: 10px;
+    overflow-x: auto;
+}
+
+input, select, textarea {
+    padding: 10px;
+    margin: 5px;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+}
+
+button {
+    background: #2563eb;
+    color: white;
+    padding: 10px 15px;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #1d4ed8;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th, td {
+    padding: 12px;
+    border-bottom: 1px solid #ddd;
+    text-align: left;
+}
+
+th {
+    background: #e2e8f0;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>IT Help Desk Ticketing System</h1>
+    <p>IT Support and Incident Management</p>
+</header>
+
+<main>
+
+<div class="stats">
+    <div class="card">
+        Total Tickets
+        <h2 id="total">0</h2>
+    </div>
+
+    <div class="card">
+        Open
+        <h2 id="open">0</h2>
+    </div>
+
+    <div class="card">
+        In Progress
+        <h2 id="progress">0</h2>
+    </div>
+
+    <div class="card">
+        Resolved
+        <h2 id="resolved">0</h2>
+    </div>
+</div>
+
+<section>
+<h2>Create New Ticket</h2>
+
+<form id="ticketForm">
+
+    <input id="title"
+           placeholder="Ticket title" required>
+
+    <input id="description"
+           placeholder="Describe the issue" required>
+
+    <select id="category">
+        <option>Account Access</option>
+        <option>Network</option>
+        <option>Hardware</option>
+        <option>Software</option>
+        <option>Security</option>
+    </select>
+
+    <select id="priority">
+        <option>Low</option>
+        <option>Medium</option>
+        <option>High</option>
+        <option>Critical</option>
+    </select>
+
+    <button type="submit">Create Ticket</button>
+
+</form>
+</section>
+
+<section>
+<h2>Support Tickets</h2>
+
+<table>
+<thead>
+<tr>
+    <th>ID</th>
+    <th>Issue</th>
+    <th>Description</th>
+    <th>Category</th>
+    <th>Priority</th>
+    <th>Status</th>
+    <th>Assigned To</th>
+    <th>Notes</th>
+    <th>Action</th>
+</tr>
+</thead>
+
+<tbody id="tickets"></tbody>
+
+</table>
+</section>
+
+</main>
+
+<script>
+
+const el = id => document.getElementById(id);
+
+async function request(url, options) {
+    const response = await fetch(url, options);
+
+    if (!response.ok) {
+        throw new Error("Request failed");
+    }
+
+    return response.json();
+}
+
+async function loadTickets() {
+
+    const tickets = await request("/tickets");
+
+    el("total").textContent = tickets.length;
+
+    el("open").textContent =
+        tickets.filter(t => t.status === "Open").length;
+
+    el("progress").textContent =
+        tickets.filter(t => t.status === "In Progress").length;
+
+    el("resolved").textContent =
+        tickets.filter(t => t.status === "Resolved").length;
+
+    const tbody = el("tickets");
+
+    tbody.replaceChildren();
+
+    tickets.forEach(t => {
+
+        const row = tbody.insertRow();
+
+        [t.id, t.title, t.description,
+         t.category, t.priority].forEach(value => {
+
+            row.insertCell().textContent = value;
+
+        });
+
+        const status = document.createElement("select");
+
+        ["Open", "In Progress", "Pending", "Resolved"]
+        .forEach(value => {
+            status.add(new Option(value, value));
+        });
+
+        status.value = t.status;
+
+        row.insertCell().appendChild(status);
+
+        const assigned = document.createElement("select");
+
+        ["Tier 1", "Tier 2", "Identity Team"]
+        .forEach(value => {
+            assigned.add(new Option(value, value));
+        });
+
+        assigned.value = t.assigned_to;
+
+        row.insertCell().appendChild(assigned);
+
+        const notes = document.createElement("textarea");
+
+        notes.value = t.notes;
+
+        notes.placeholder = "Troubleshooting notes";
+
+        row.insertCell().appendChild(notes);
+
+        const button = document.createElement("button");
+
+        button.textContent = "Update";
+
+        button.onclick = async () => {
+
+            try {
+
+                await request("/tickets/" + t.id, {
+
+                    method: "PUT",
+
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+
+                    body: JSON.stringify({
+                        status: status.value,
+                        assigned_to: assigned.value,
+                        notes: notes.value
+                    })
+
+                });
+
+                await loadTickets();
+
+            } catch (error) {
+
+                alert("Unable to update ticket.");
+
+            }
+        };
+
+        row.insertCell().appendChild(button);
+
+    });
+}
+
+el("ticketForm").onsubmit = async event => {
+
+    event.preventDefault();
+
+    try {
+
+        await request("/tickets", {
+
+            method: "POST",
+
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify({
+                title: el("title").value,
+                description: el("description").value,
+                category: el("category").value,
+                priority: el("priority").value
+            })
+
+        });
+
+        event.target.reset();
+
+        await loadTickets();
+
+    } catch (error) {
+
+        alert("Unable to create ticket.");
+
+    }
+};
+
+loadTickets().catch(() => {
+    alert("Unable to load tickets.");
+});
+
+</script>
+
+</body>
+</html>
